@@ -31,12 +31,16 @@ protected:
     void hideEvent(QHideEvent *event) override;
 
 private:
-    enum Step { Idle, Pairing, WaitingForPhone, Connecting, Checking, Dropping };
+    enum Step { Idle, Pairing, WaitingForPhone, Connecting, Checking, Dropping, Restarting };
 
     void refreshList();
     void onSelectionChanged();
     void connectPhone();
     void startConnect();
+    void startPairing();
+    void endPairing();
+    void connectFailed();
+    QStringList candidates(MdnsBrowser::Kind kind, const QString &address) const;
     void pairPhone();
     void onAdbFinished(bool started);
     void checkState();
@@ -48,11 +52,18 @@ private:
 
     MdnsBrowser m_browser;
     qsc::AdbProcess m_adb;
+    qsc::AdbProcess m_cleanup;
     QTimer m_checkTimer; // next "adb devices" while waiting for the phone
     QTimer m_phoneTimer; // give up waiting for the phone after pairing
     Step m_step = Idle;
     int m_checks = 0;
     bool m_retried = false;
+    bool m_justPaired = false;    // paired in this window, so a refused connect is not a missing pairing
+    bool m_connectFailed = false; // checking whether the phone is there although "connect" failed
+    QStringList m_targets;        // other addresses to try after m_target
+    QStringList m_pairTargets;
+    QString m_pairCode;
+    QString m_targetInstance;     // name under which newer adb servers list a phone they found by themselves
     QString m_target;     // ip:port being connected
     QString m_pairTarget; // ip:port being paired
     QString m_autoPairAddress;

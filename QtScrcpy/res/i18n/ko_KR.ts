@@ -984,5 +984,9 @@ This PC: %1 (the phone's IP should start with the same numbers; turn off guest W
         <source>The phone does not answer. Turn &quot;Wireless debugging&quot; off and on again, then retry.</source>
         <translation>폰이 응답하지 않습니다. 「무선 디버깅」을 껐다 켠 뒤 다시 해 주세요.</translation>
     </message>
+    <message>
+        <source>The phone's pairing screen could not be reached. Close it on the phone, open &quot;Pair device with pairing code&quot; again, and type the new code while it is open.</source>
+        <translation>폰의 페어링 화면에 닿지 못했습니다. 폰에서 그 화면을 닫고 「페어링 코드로 기기 페어링」을 다시 연 뒤, 화면을 켜 둔 채 새 코드를 넣어 주세요.</translation>
+    </message>
 </context>
 </TS>

@@ -390,7 +390,9 @@ void Dialog::showWifiFinder()
 void Dialog::startWifiDevice(const QString &serial)
 {
     // same fields as the "Wireless" box, so it can be used to disconnect
-    ui->deviceIpEdt->setEditText(WifiDeviceDialog::stripPort(serial));
+    if (serial.contains(':')) {
+        ui->deviceIpEdt->setEditText(WifiDeviceDialog::stripPort(serial));
+    }
     waitForAdb(5000);
     on_updateDevice_clicked();
     waitForAdb(5000);
