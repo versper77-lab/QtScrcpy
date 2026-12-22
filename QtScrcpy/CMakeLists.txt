@@ -181,6 +181,8 @@ set(QC_UI_SOURCES
     ui/videoform.ui
     ui/keymapeditor.h
     ui/keymapeditor.cpp
+    ui/wifidevicedialog.h
+    ui/wifidevicedialog.cpp
     ui/dialog.cpp
     ui/dialog.h
     ui/dialog.ui
@@ -204,6 +206,8 @@ source_group(groupcontroller FILES ${QC_GROUP_CONTROLLER})
 set(QC_UTIL_SOURCES
     util/config.h
     util/config.cpp
+    util/mdnsbrowser.h
+    util/mdnsbrowser.cpp
     util/mousetap/mousetap.h
     util/mousetap/mousetap.cpp
     util/singleinstance.h

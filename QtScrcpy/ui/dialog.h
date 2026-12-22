@@ -21,6 +21,8 @@ namespace Ui
 }
 
 class QYUVOpenGLWidget;
+class QLabel;
+class WifiDeviceDialog;
 class QComboBox;
 class QLineEdit;
 class QCheckBox;
@@ -90,6 +92,11 @@ private:
     void updateBootConfig(bool toView = true);
     void execAdbCmd();
     void delayMs(int ms);
+    void waitForAdb(int maxMs);
+    void initWifiFinderUi();
+    void showWifiFinder();
+    void startWifiDevice(const QString &serial);
+    void updateDeviceHint();
     QString getGameScript(const QString &fileName);
     void slotActivated(QSystemTrayIcon::ActivationReason reason);
     int findDeviceFromeSerialBox(bool wifi);
@@ -149,6 +156,8 @@ private:
     quint32 m_prevBitRate = 2000000;
     int m_prevMaxSizeIndex = 0;
     QPointer<PresetConfigDialog> m_presetDialog;
+    WifiDeviceDialog *m_wifiDialog = nullptr;
+    QLabel *m_deviceHint = nullptr;
 };
 
 #endif // DIALOG_H

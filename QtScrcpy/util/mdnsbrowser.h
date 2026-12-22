@@ -1,0 +1,65 @@
+#ifndef MDNSBROWSER_H
+#define MDNSBROWSER_H
+
+#include <QByteArray>
+#include <QHostAddress>
+#include <QList>
+#include <QMap>
+#include <QObject>
+#include <QString>
+#include <QTimer>
+
+class QUdpSocket;
+
+// K2K Mirror: finds phones on the local network that offer adb over Wi-Fi.
+// Android announces these with mDNS: "wireless debugging" (_adb-tls-connect),
+// its pairing screen (_adb-tls-pairing) and classic "adb tcpip" (_adb).
+// This does not depend on the mDNS support of the adb server, which needs
+// Bonjour on Windows.
+class MdnsBrowser : public QObject
+{
+    Q_OBJECT
+public:
+    enum Kind { Connect, Pairing, Legacy };
+    struct Service
+    {
+        Kind kind = Connect;
+        QString instance; // e.g. "adb-R3CN30ABCDE-x1Y2z3"
+        QString name;     // friendly name if the phone sends one
+        QString ip;
+        quint16 port = 0;
+    };
+
+    explicit MdnsBrowser(QObject *parent = nullptr);
+
+    void start();
+    void stop();
+    QList<Service> services() const;
+
+    // Parses one DNS message; public so it can be checked without a network.
+    void handlePacket(const QByteArray &packet, const QHostAddress &sender);
+
+signals:
+    void changed();
+
+private:
+    struct Record
+    {
+        Service service;
+        QString host;
+        qint64 lastSeen = 0;
+    };
+
+    void openSockets();
+    void closeSockets();
+    void query();
+    void readFrom(QUdpSocket *socket);
+
+    QTimer m_timer;
+    QUdpSocket *m_shared = nullptr;   // port 5353, hears multicast announcements
+    QList<QUdpSocket *> m_perNetwork; // one per network card, gets unicast answers
+    QString m_networks;
+    QMap<QString, Record> m_records; // full service name -> record
+};
+
+#endif // MDNSBROWSER_H

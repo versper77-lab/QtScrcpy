@@ -299,6 +299,18 @@
         <source>no launchable app</source>
         <translation>실행 가능한 앱이 없습니다</translation>
     </message>
+    <message>
+        <source>Find phones on the same Wi-Fi</source>
+        <translation>같은 와이파이에서 폰 찾기</translation>
+    </message>
+    <message>
+        <source>A phone is connected but not allowed yet. Unlock it and tap &quot;Allow&quot; for USB debugging.</source>
+        <translation>폰이 연결됐지만 아직 허용되지 않았습니다. 폰 잠금을 풀고 디버깅 「허용」을 눌러 주세요.</translation>
+    </message>
+    <message>
+        <source>A phone is connected but does not answer. Reconnect the cable or Wi-Fi.</source>
+        <translation>폰이 연결됐지만 응답이 없습니다. 케이블이나 와이파이를 다시 연결해 주세요.</translation>
+    </message>
 </context>
 <context>
     <name>PresetConfigDialog</name>
@@ -862,6 +874,113 @@
     <message>
         <source>Opened %1</source>
         <translation>%1 을 불러왔습니다</translation>
+    </message>
+</context>
+<context>
+    <name>WifiDeviceDialog</name>
+    <message>
+        <source>Find phones on the same Wi-Fi</source>
+        <translation>같은 와이파이에서 폰 찾기</translation>
+    </message>
+    <message>
+        <source>On the phone, open Settings &gt; Developer options and turn on &quot;Wireless debugging&quot; (Android 11 or later). It then appears below.</source>
+        <translation>폰의 설정 &gt; 개발자 옵션에서 「무선 디버깅」을 켜면 아래에 나타납니다. (안드로이드 11 이상)</translation>
+    </message>
+    <message>
+        <source>Searching... If nothing appears, check that the phone and this PC use the same router, and turn off guest Wi-Fi or VPN.</source>
+        <translation>찾는 중입니다. 계속 안 나오면 폰과 PC가 같은 공유기에 연결됐는지 확인하고, 게스트 와이파이나 VPN은 꺼 주세요.</translation>
+    </message>
+    <message>
+        <source>IP address:port, e.g. 192.168.0.10:37123</source>
+        <translation>IP 주소:포트 (예: 192.168.0.10:37123)</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>연결</translation>
+    </message>
+    <message>
+        <source>First time only: pair with a code</source>
+        <translation>처음 한 번만: 페어링 코드로 등록</translation>
+    </message>
+    <message>
+        <source>On the phone, tap &quot;Wireless debugging&quot; &gt; &quot;Pair device with pairing code&quot;, then type the 6 digits shown there. Keep that screen open.</source>
+        <translation>폰에서 「무선 디버깅」 &gt; 「페어링 코드로 기기 페어링」을 누르고, 나온 숫자 6자리를 넣으세요. 폰의 그 화면은 켜 두세요.</translation>
+    </message>
+    <message>
+        <source>filled in automatically</source>
+        <translation>자동으로 채워집니다</translation>
+    </message>
+    <message>
+        <source>Pairing address</source>
+        <translation>페어링 주소</translation>
+    </message>
+    <message>
+        <source>Pairing code</source>
+        <translation>페어링 코드</translation>
+    </message>
+    <message>
+        <source>6 digits</source>
+        <translation>숫자 6자리</translation>
+    </message>
+    <message>
+        <source>Pair and connect</source>
+        <translation>페어링하고 연결</translation>
+    </message>
+    <message>
+        <source>Paired, but the phone's connect address was not found. Type the &quot;IP address &amp; Port&quot; shown on the &quot;Wireless debugging&quot; screen above and press Connect.</source>
+        <translation>페어링은 됐지만 연결 주소를 찾지 못했습니다. 폰의 「무선 디버깅」 화면에 있는 「IP 주소 및 포트」를 위 칸에 넣고 「연결」을 눌러 주세요.</translation>
+    </message>
+    <message>
+        <source>(showing a pairing code)</source>
+        <translation>(페어링 코드 표시 중)</translation>
+    </message>
+    <message>
+        <source>Choose a phone in the list, or type its address as IP:port.</source>
+        <translation>목록에서 폰을 고르거나 주소를 IP:포트로 넣어 주세요.</translation>
+    </message>
+    <message>
+        <source>Connecting to %1...</source>
+        <translation>%1 에 연결하는 중…</translation>
+    </message>
+    <message>
+        <source>Open &quot;Pair device with pairing code&quot; on the phone first. If the address stays empty, type the &quot;IP address &amp; Port&quot; shown on that screen.</source>
+        <translation>폰에서 「페어링 코드로 기기 페어링」을 먼저 열어 주세요. 주소가 계속 비어 있으면 그 화면의 「IP 주소 및 포트」를 직접 넣어 주세요.</translation>
+    </message>
+    <message>
+        <source>Type the 6 digits shown on the phone.</source>
+        <translation>폰에 나온 숫자 6자리를 넣어 주세요.</translation>
+    </message>
+    <message>
+        <source>Pairing with %1...</source>
+        <translation>%1 와 페어링하는 중…</translation>
+    </message>
+    <message>
+        <source>adb could not be started.</source>
+        <translation>adb를 실행하지 못했습니다.</translation>
+    </message>
+    <message>
+        <source>Pairing failed. The code changes every time, so open the pairing screen on the phone again and type the new code.</source>
+        <translation>페어링하지 못했습니다. 코드는 매번 바뀌니 폰에서 페어링 화면을 다시 열고 새 코드를 넣어 주세요.</translation>
+    </message>
+    <message>
+        <source>Paired. Connecting...</source>
+        <translation>페어링됐습니다. 연결하는 중…</translation>
+    </message>
+    <message>
+        <source>Could not connect. If this PC was never paired with this phone, use the pairing code above. Otherwise turn &quot;Wireless debugging&quot; off and on again.</source>
+        <translation>연결하지 못했습니다. 이 PC를 처음 연결하는 폰이면 위의 페어링 코드로 먼저 등록해 주세요. 이미 등록했다면 「무선 디버깅」을 껐다 켜 주세요.</translation>
+    </message>
+    <message>
+        <source>Look at the phone and tap &quot;Allow&quot;.</source>
+        <translation>폰 화면에서 「허용」을 눌러 주세요.</translation>
+    </message>
+    <message>
+        <source>The phone did not allow this PC. Press Connect again and tap &quot;Allow&quot; on the phone.</source>
+        <translation>폰에서 이 PC를 허용하지 않았습니다. 「연결」을 다시 누르고 폰에서 「허용」을 눌러 주세요.</translation>
+    </message>
+    <message>
+        <source>The phone does not answer. Turn &quot;Wireless debugging&quot; off and on again, then retry.</source>
+        <translation>폰이 응답하지 않습니다. 「무선 디버깅」을 껐다 켠 뒤 다시 해 주세요.</translation>
     </message>
 </context>
 </TS>

@@ -10,6 +10,7 @@
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QComboBox>
@@ -34,6 +35,7 @@
 #include "dialog.h"
 #include "ui_dialog.h"
 #include "videoform.h"
+#include "wifidevicedialog.h"
 #include "../groupcontroller/groupcontroller.h"
 
 #ifdef Q_OS_WIN32
@@ -160,6 +162,7 @@ Dialog::Dialog(QWidget *parent) : QWidget(parent), ui(new Ui::Widget)
                     ui->serialBox->addItem(item);
                     ui->connectedPhoneList->addItem(Config::getInstance().getNickName(item) + "-" + item);
                 }
+                updateDeviceHint();
             } else if (args.contains("show") && args.contains("wlan0")) {
                 QString ip = m_adb.getDeviceIPFromStdOut();
                 if (ip.isEmpty()) {
@@ -358,6 +361,73 @@ void Dialog::initUI()
     ui->verticalLayout_5->setStretch(3, 0);
     ui->verticalLayout_4->setStretch(2, 1);
     ui->verticalLayout_6->setStretch(0, 1);
+    initWifiFinderUi();
+}
+
+void Dialog::initWifiFinderUi()
+{
+    auto *findBtn = new QPushButton(tr("Find phones on the same Wi-Fi"), ui->simpleGroupBox);
+    connect(findBtn, &QPushButton::clicked, this, &Dialog::showWifiFinder);
+    ui->verticalLayout_4->insertWidget(1, findBtn);
+
+    m_deviceHint = new QLabel(ui->simpleGroupBox);
+    m_deviceHint->setWordWrap(true);
+    m_deviceHint->hide();
+    ui->verticalLayout_4->addWidget(m_deviceHint);
+}
+
+void Dialog::showWifiFinder()
+{
+    if (!m_wifiDialog) {
+        m_wifiDialog = new WifiDeviceDialog(this);
+        connect(m_wifiDialog, &WifiDeviceDialog::deviceReady, this, &Dialog::startWifiDevice, Qt::QueuedConnection);
+    }
+    m_wifiDialog->show();
+    m_wifiDialog->raise();
+    m_wifiDialog->activateWindow();
+}
+
+void Dialog::startWifiDevice(const QString &serial)
+{
+    // same fields as the "Wireless" box, so it can be used to disconnect
+    ui->deviceIpEdt->setEditText(WifiDeviceDialog::stripPort(serial));
+    waitForAdb(5000);
+    on_updateDevice_clicked();
+    waitForAdb(5000);
+    const int index = ui->serialBox->findText(serial);
+    if (-1 == index) {
+        outLog("wifi device not in the list: " + serial);
+        return;
+    }
+    ui->serialBox->setCurrentIndex(index);
+    on_startServerBtn_clicked();
+}
+
+// Phones that are plugged in but not usable are missing from the list; say why.
+void Dialog::updateDeviceHint()
+{
+    bool unauthorized = false;
+    bool offline = false;
+    for (const QString &line : m_adb.getStdOut().split('\n')) {
+        const QString state = line.trimmed().section('\t', 1, 1);
+        unauthorized = unauthorized || "unauthorized" == state;
+        offline = offline || "offline" == state;
+    }
+    QString hint;
+    if (unauthorized) {
+        hint = tr("A phone is connected but not allowed yet. Unlock it and tap \"Allow\" for USB debugging.");
+    } else if (offline) {
+        hint = tr("A phone is connected but does not answer. Reconnect the cable or Wi-Fi.");
+    }
+    m_deviceHint->setText(hint);
+    m_deviceHint->setVisible(!hint.isEmpty());
+}
+
+void Dialog::waitForAdb(int maxMs)
+{
+    for (int waited = 0; m_adb.isRuning() && waited < maxMs; waited += 50) {
+        delayMs(50);
+    }
 }
 
 void Dialog::initAdvancedDisplayUi()
@@ -1441,6 +1511,8 @@ int Dialog::findDeviceFromeSerialBox(bool wifi)
 #else
         bool isWifi = regIP.match(ui->serialBox->itemText(i)).hasMatch();
 #endif
+        // paired phones that the adb server reconnected by itself
+        isWifi = isWifi || ui->serialBox->itemText(i).contains("._adb");
         bool found = wifi ? isWifi : !isWifi;
         if (found) {
             return i;
@@ -1455,20 +1527,28 @@ void Dialog::on_wifiConnectBtn_clicked()
     on_stopAllServerBtn_clicked();
     delayMs(200);
 
+    waitForAdb(5000);
     on_updateDevice_clicked();
-    delayMs(200);
+    waitForAdb(10000); // the first call also starts the adb server
 
     int firstUsbDevice = findDeviceFromeSerialBox(false);
     if (-1 == firstUsbDevice) {
-        qWarning() << "No use device is found!";
+        const int connectedWifiDevice = findDeviceFromeSerialBox(true);
+        if (-1 == connectedWifiDevice) {
+            showWifiFinder();
+            return;
+        }
+        ui->serialBox->setCurrentIndex(connectedWifiDevice);
+        on_startServerBtn_clicked();
         return;
     }
     ui->serialBox->setCurrentIndex(firstUsbDevice);
 
     on_getIPBtn_clicked();
-    delayMs(200);
+    waitForAdb(5000);
 
     on_startAdbdBtn_clicked();
+    waitForAdb(5000);
     delayMs(1000);
 
     on_wirelessConnectBtn_clicked();

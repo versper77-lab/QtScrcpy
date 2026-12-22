@@ -111,11 +111,24 @@ jobs:
           $lic = "ci\build\K2K-Mirror\licenses"
           New-Item -ItemType Directory -Force $lic | Out-Null
           Copy-Item ci\win\K2K-NOTICE.txt ci\build\K2K-Mirror\NOTICE.txt
+          Copy-Item ci\win\manual_ko.txt "ci\build\K2K-Mirror\사용설명서.txt"
           Copy-Item LICENSE "$lic\QtScrcpy-Apache-2.0.txt"
           Copy-Item QtScrcpy\QtScrcpyCore\LICENSE "$lic\QtScrcpyCore-Apache-2.0.txt"
           Copy-Item ffmpeg-lgpl\COPYING.LGPLv2.1 "$lic\FFmpeg-LGPL-2.1.txt"
           if (Select-String -Path ci\build\K2K-Mirror\avcodec-58.dll -Pattern 'nonfree' -SimpleMatch -Quiet) { throw "nonfree FFmpeg in package" }
           Compress-Archive -Path ci\build\K2K-Mirror -DestinationPath ci\build\K2K-Mirror-windows-x64.zip
+      - name: Defender scan
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          if (Test-Path $mp) {
+            & $mp -SignatureUpdate | Select-Object -Last 2
+            $out = & $mp -Scan -ScanType 3 -File (Resolve-Path "ci\build\K2K-Mirror\K2K Mirror.exe").Path -DisableRemediation 2>&1
+            "CHECK scan exit=$LASTEXITCODE"
+            $out | ForEach-Object { "CHECK   $_" }
+          } else { "CHECK no MpCmdRun" }
       - uses: actions/upload-artifact@v4
         with:
           name: K2K-Mirror-windows-x64

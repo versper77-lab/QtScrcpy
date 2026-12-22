@@ -5,7 +5,7 @@ K2K Mirror is a modified version of QtScrcpy (https://github.com/barry-ran/QtScr
 and QtScrcpyCore (https://github.com/barry-ran/QtScrcpyCore), Copyright barry-ran,
 licensed under the Apache License 2.0 (licenses/QtScrcpy-Apache-2.0.txt,
 licenses/QtScrcpyCore-Apache-2.0.txt). Changes by K2K: Korean defaults, on-screen
-key-map editor, macro recording, naming. Source:
+key-map editor, macro recording, Wi-Fi phone finder, naming. Source:
 https://github.com/versper77-lab/QtScrcpy (branch k2k-mirror).
 
 Third-party components
