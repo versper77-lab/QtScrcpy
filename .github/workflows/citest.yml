@@ -1,0 +1,18 @@
+name: pair-test
+on:
+  push:
+    branches: [claude/project-thread-6bfb5y]
+jobs:
+  t:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - shell: pwsh
+        run: |
+          cl /nologo /EHsc citest\dns\main.cpp /Fe:d.exe
+          $ip = (Get-NetIPConfiguration | ? IPv4DefaultGateway | select -First 1).IPv4Address.IPAddress
+          Start-Process python -ArgumentList "citest/mdns2.py",$ip -RedirectStandardError m.log
+          "CHECK phone: 41001 until 7s, 41002 until 23s, then pairing screen closed without a goodbye"
+          sleep 2; .\d.exe; gc m.log; exit 0
