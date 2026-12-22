@@ -140,6 +140,9 @@ void WifiDeviceDialog::hideEvent(QHideEvent *event)
     m_browser.stop();
     m_checkTimer.stop();
     m_phoneTimer.stop();
+    if (Pairing == m_step || StoppingPairServer == m_step) {
+        stopPairServer(m_cleanup);
+    }
     if (Idle != m_step) {
         // closed in the middle: ignore whatever the running adb still reports
         setStep(Idle);
@@ -329,11 +332,37 @@ void WifiDeviceDialog::startPairing()
     m_adb.execute("", QStringList() << "-P" << PAIR_SERVER_PORT << "pair" << m_pairTarget << m_pairCode);
 }
 
-void WifiDeviceDialog::endPairing()
+void WifiDeviceDialog::stopPairServer(qsc::AdbProcess &adb)
+{
+    adb.execute("", QStringList() << "-P" << PAIR_SERVER_PORT << "kill-server");
+}
+
+void WifiDeviceDialog::onPairingDone()
 {
     m_pairCode.clear();
     m_code->clear();
-    m_cleanup.execute("", QStringList() << "-P" << PAIR_SERVER_PORT << "kill-server");
+    const bool unreachable = m_pairOutput.contains("Unable to start pairing client");
+    if (unreachable) {
+        fail(tr("The phone's pairing screen could not be reached. Close it on the phone, open \"Pair device with pairing code\" "
+                "again, and type the new code while it is open."));
+        return;
+    }
+    if (!m_pairOutput.contains("Successfully paired")) {
+        fail(tr("Pairing failed. The code changes every time, so open the pairing screen on the phone again and type the new code."));
+        return;
+    }
+    m_justPaired = true;
+    say(tr("Paired. Connecting..."));
+    m_pairAddress->clear();
+    const QString address = findService(MdnsBrowser::Connect, stripPort(m_pairTarget));
+    if (address.isEmpty()) {
+        setStep(WaitingForPhone);
+        m_phoneTimer.start(WAIT_FOR_PHONE_MS);
+        return;
+    }
+    m_address->setText(address);
+    setStep(Idle);
+    connectPhone();
 }
 
 void WifiDeviceDialog::onAdbFinished(bool started)
@@ -352,37 +381,19 @@ void WifiDeviceDialog::onAdbFinished(bool started)
     }
 
     switch (m_step) {
-    case Pairing: {
-        const bool unreachable = output.contains("Unable to start pairing client");
-        if (unreachable && !m_pairTargets.isEmpty()) {
+    case Pairing:
+        if (output.contains("Unable to start pairing client") && !m_pairTargets.isEmpty()) {
             m_pairTarget = m_pairTargets.takeFirst();
             startPairing();
             return;
         }
-        endPairing();
-        if (unreachable) {
-            fail(tr("The phone's pairing screen could not be reached. Close it on the phone, open \"Pair device with pairing code\" "
-                    "again, and type the new code while it is open."));
-            return;
-        }
-        if (!output.contains("Successfully paired")) {
-            fail(tr("Pairing failed. The code changes every time, so open the pairing screen on the phone again and type the new code."));
-            return;
-        }
-        m_justPaired = true;
-        say(tr("Paired. Connecting..."));
-        m_pairAddress->clear();
-        const QString address = findService(MdnsBrowser::Connect, stripPort(m_pairTarget));
-        if (address.isEmpty()) {
-            setStep(WaitingForPhone);
-            m_phoneTimer.start(WAIT_FOR_PHONE_MS);
-            return;
-        }
-        m_address->setText(address);
-        setStep(Idle);
-        connectPhone();
+        m_pairOutput = output;
+        setStep(StoppingPairServer);
+        stopPairServer(m_adb);
         return;
-    }
+    case StoppingPairServer:
+        onPairingDone();
+        return;
     case Connecting:
         // "failed to authenticate" means the phone is asking its user to allow this PC
         if (output.contains("connected to " + m_target) || output.contains("failed to authenticate")) {
