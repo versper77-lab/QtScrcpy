@@ -985,8 +985,43 @@ This PC: %1 (the phone's IP should start with the same numbers; turn off guest W
         <translation>폰이 응답하지 않습니다. 「무선 디버깅」을 껐다 켠 뒤 다시 해 주세요.</translation>
     </message>
     <message>
-        <source>The phone's pairing screen could not be reached. Close it on the phone, open &quot;Pair device with pairing code&quot; again, and type the new code while it is open.</source>
-        <translation>폰의 페어링 화면에 닿지 못했습니다. 폰에서 그 화면을 닫고 「페어링 코드로 기기 페어링」을 다시 연 뒤, 화면을 켜 둔 채 새 코드를 넣어 주세요.</translation>
+        <source>Checking the connection to the phone...</source>
+        <translation>폰까지 연결되는지 확인하는 중…</translation>
+    </message>
+    <message>
+        <source>The phone answers, but this pairing screen is closed. Open &quot;Pair device with pairing code&quot; again and check that the port on the phone is the same as the pairing address above before typing the code.</source>
+        <translation>폰은 응답하지만 이 페어링 화면은 이미 닫혔습니다. 폰에서 「페어링 코드로 기기 페어링」을 다시 열고, 폰에 나온 포트가 위의 「페어링 주소」와 같은지 본 뒤 코드를 넣어 주세요.</translation>
+    </message>
+    <message>
+        <source>The phone answers, but wireless debugging is closed at this address. Turn &quot;Wireless debugging&quot; off and on again.</source>
+        <translation>폰은 응답하지만 이 주소의 무선 디버깅은 닫혀 있습니다. 「무선 디버깅」을 껐다 켜 주세요.</translation>
+    </message>
+    <message>
+        <source>The phone was found, but connections to it are blocked. Check this PC's security program or VPN and the router's device isolation.</source>
+        <translation>폰은 찾았지만 폰으로 가는 연결이 막혀 있습니다. PC의 보안 프로그램이나 VPN, 공유기의 기기 간 차단 설정을 확인해 주세요.</translation>
+    </message>
+    <message>
+        <source>(checked ports: %1)</source>
+        <translation>(확인한 포트: %1)</translation>
+    </message>
+    <message>
+        <source>This program reaches the phone, but adb.exe does not. Allow adb.exe in the K2K Mirror folder in this PC's security program or firewall.</source>
+        <translation>이 프로그램은 폰에 닿는데 adb.exe만 닿지 못합니다. PC의 보안 프로그램이나 방화벽에서 K2K Mirror 폴더의 adb.exe를 허용해 주세요.</translation>
+    </message>
+</context>
+<context>
+    <name>ReachTest</name>
+    <message>
+        <source>open</source>
+        <translation>열림</translation>
+    </message>
+    <message>
+        <source>closed</source>
+        <translation>닫힘</translation>
+    </message>
+    <message>
+        <source>no answer</source>
+        <translation>응답 없음</translation>
     </message>
 </context>
 </TS>

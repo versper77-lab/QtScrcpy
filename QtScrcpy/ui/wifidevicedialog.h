@@ -6,6 +6,7 @@
 
 #include "adbprocess.h"
 #include "mdnsbrowser.h"
+#include "reachtest.h"
 
 class QLabel;
 class QLineEdit;
@@ -31,7 +32,7 @@ protected:
     void hideEvent(QHideEvent *event) override;
 
 private:
-    enum Step { Idle, Pairing, StoppingPairServer, WaitingForPhone, Connecting, Checking, Dropping, Restarting };
+    enum Step { Idle, Pairing, ProbingPairing, StoppingPairServer, WaitingForPhone, Connecting, Checking, Dropping, Restarting, ProbingConnect };
 
     void refreshList();
     void onSelectionChanged();
@@ -40,6 +41,9 @@ private:
     void startPairing();
     void stopPairServer(qsc::AdbProcess &adb);
     void onPairingDone();
+    void probePairing();
+    void onProbed();
+    QString explainUnreachable(quint16 connectPort) const;
     void connectFailed();
     QStringList candidates(MdnsBrowser::Kind kind, const QString &address) const;
     void pairPhone();
@@ -52,6 +56,7 @@ private:
     QString findService(MdnsBrowser::Kind kind, const QString &ip) const;
 
     MdnsBrowser m_browser;
+    ReachTest m_reach;
     qsc::AdbProcess m_adb;
     qsc::AdbProcess m_cleanup; // stops our pairing server if the window is closed meanwhile
     QTimer m_checkTimer; // next "adb devices" while waiting for the phone
@@ -65,6 +70,10 @@ private:
     QStringList m_pairTargets;
     QString m_pairCode;
     QString m_pairOutput;
+    QString m_pairFailure; // why the pairing screen was not reached
+    QList<quint16> m_pairTried;
+    quint16 m_connectPort = 0;
+    int m_pairRetries = 0;
     QString m_targetInstance;     // name under which newer adb servers list a phone they found by themselves
     QString m_target;     // ip:port being connected
     QString m_pairTarget; // ip:port being paired

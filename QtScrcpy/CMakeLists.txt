@@ -208,6 +208,8 @@ set(QC_UTIL_SOURCES
     util/config.cpp
     util/mdnsbrowser.h
     util/mdnsbrowser.cpp
+    util/reachtest.h
+    util/reachtest.cpp
     util/mousetap/mousetap.h
     util/mousetap/mousetap.cpp
     util/singleinstance.h

@@ -17,6 +17,7 @@ const int CHECK_INTERVAL_MS = 1000;
 const int MAX_OFFLINE_CHECKS = 6;
 const int MAX_UNAUTHORIZED_CHECKS = 60;
 const int WAIT_FOR_PHONE_MS = 15000;
+const int MAX_PAIR_RETRIES = 2;
 // Pairing runs in a short-lived adb server of our own. The usual one may have been
 // started by an emulator with another adb version, whose answers our adb cannot read.
 // Both use the same key file, so the phone knows the usual server afterwards too.
@@ -78,7 +79,7 @@ WifiDeviceDialog::WifiDeviceDialog(QWidget *parent) : QDialog(parent)
 
     m_status = new QLabel(this);
     m_status->setWordWrap(true);
-    m_status->setMinimumHeight(m_status->fontMetrics().height() * 4);
+    m_status->setMinimumHeight(m_status->fontMetrics().height() * 6);
     m_status->setAlignment(Qt::AlignLeft | Qt::AlignTop);
     layout->addWidget(m_status);
 
@@ -89,7 +90,7 @@ WifiDeviceDialog::WifiDeviceDialog(QWidget *parent) : QDialog(parent)
     const int charWidth = fontMetrics().averageCharWidth();
     m_code->setMinimumWidth(charWidth * 14);
     m_address->setMinimumWidth(charWidth * 34);
-    resize(charWidth * 72, fontMetrics().height() * 36);
+    resize(charWidth * 72, fontMetrics().height() * 38);
 
     m_checkTimer.setSingleShot(true);
     m_phoneTimer.setSingleShot(true);
@@ -106,6 +107,7 @@ WifiDeviceDialog::WifiDeviceDialog(QWidget *parent) : QDialog(parent)
             m_adb.execute("", QStringList() << "devices");
         }
     });
+    connect(&m_reach, &ReachTest::finished, this, &WifiDeviceDialog::onProbed);
     connect(&m_phoneTimer, &QTimer::timeout, this, [this]() {
         if (WaitingForPhone == m_step) {
             fail(tr("Paired, but the phone's connect address was not found. Type the \"IP address & Port\" shown on the "
@@ -140,7 +142,8 @@ void WifiDeviceDialog::hideEvent(QHideEvent *event)
     m_browser.stop();
     m_checkTimer.stop();
     m_phoneTimer.stop();
-    if (Pairing == m_step || StoppingPairServer == m_step) {
+    m_reach.stop();
+    if (Pairing == m_step || ProbingPairing == m_step || StoppingPairServer == m_step) {
         stopPairServer(m_cleanup);
     }
     if (Idle != m_step) {
@@ -322,11 +325,18 @@ void WifiDeviceDialog::pairPhone()
     m_pairTargets = candidates(MdnsBrowser::Pairing, address);
     m_pairTarget = m_pairTargets.takeFirst();
     m_pairCode = m_code->text();
+    m_pairFailure.clear();
+    m_pairTried.clear();
+    m_pairRetries = 0;
     startPairing();
 }
 
 void WifiDeviceDialog::startPairing()
 {
+    const quint16 port = m_pairTarget.section(':', 1).toUShort();
+    if (!m_pairTried.contains(port)) {
+        m_pairTried << port;
+    }
     setStep(Pairing);
     say(tr("Pairing with %1...").arg(m_pairTarget));
     m_adb.execute("", QStringList() << "-P" << PAIR_SERVER_PORT << "pair" << m_pairTarget << m_pairCode);
@@ -337,14 +347,82 @@ void WifiDeviceDialog::stopPairServer(qsc::AdbProcess &adb)
     adb.execute("", QStringList() << "-P" << PAIR_SERVER_PORT << "kill-server");
 }
 
+// adb could not open a connection to the pairing screen. Look why.
+void WifiDeviceDialog::probePairing()
+{
+    const QString ip = stripPort(m_pairTarget);
+    QList<quint16> ports = m_pairTried;
+    // the phone may have announced a newer pairing screen in the meantime
+    for (quint16 port : m_browser.recentPorts(MdnsBrowser::Pairing, ip)) {
+        if (!ports.contains(port)) {
+            ports << port;
+        }
+    }
+    m_pairTried = ports;
+    m_connectPort = findService(MdnsBrowser::Connect, ip).section(':', 1).toUShort();
+    if (m_connectPort && !ports.contains(m_connectPort)) {
+        ports << m_connectPort;
+    }
+    setStep(ProbingPairing);
+    say(tr("Checking the connection to the phone..."));
+    m_reach.start(ip, ports);
+}
+
+QString WifiDeviceDialog::explainUnreachable(quint16 connectPort) const
+{
+    if (ReachTest::Open == m_reach.result(connectPort)) {
+        return tr("The phone answers, but this pairing screen is closed. Open \"Pair device with pairing code\" again and check "
+                  "that the port on the phone is the same as the pairing address above before typing the code.");
+    }
+    if (m_reach.summary().contains(ReachTest::tr("closed"))) {
+        return tr("The phone answers, but wireless debugging is closed at this address. Turn \"Wireless debugging\" off and on again.");
+    }
+    return tr("The phone was found, but connections to it are blocked. Check this PC's security program or VPN and the router's device isolation.");
+}
+
+void WifiDeviceDialog::onProbed()
+{
+    const QString checked = "\n" + tr("(checked ports: %1)").arg(m_reach.summary());
+    if (ProbingConnect == m_step) {
+        if (ReachTest::Open == m_reach.result(m_connectPort)) {
+            fail(tr("Could not connect. If this PC was never paired with this phone, use the pairing code above. "
+                    "Otherwise turn \"Wireless debugging\" off and on again.") + checked);
+        } else {
+            fail(explainUnreachable(0) + checked);
+        }
+        return;
+    }
+    if (ProbingPairing != m_step) {
+        return;
+    }
+    for (quint16 port : m_pairTried) {
+        if (ReachTest::Open != m_reach.result(port)) {
+            continue;
+        }
+        if (m_pairRetries < MAX_PAIR_RETRIES) {
+            // reachable after all: a slow Wi-Fi moment, or a newer pairing screen
+            ++m_pairRetries;
+            m_pairTarget = stripPort(m_pairTarget) + ":" + QString::number(port);
+            startPairing();
+            return;
+        }
+        m_pairFailure = tr("This program reaches the phone, but adb.exe does not. Allow adb.exe in the K2K Mirror folder in "
+                           "this PC's security program or firewall.") + checked;
+        break;
+    }
+    if (m_pairFailure.isEmpty()) {
+        m_pairFailure = explainUnreachable(m_connectPort) + checked;
+    }
+    setStep(StoppingPairServer);
+    stopPairServer(m_adb);
+}
+
 void WifiDeviceDialog::onPairingDone()
 {
     m_pairCode.clear();
     m_code->clear();
-    const bool unreachable = m_pairOutput.contains("Unable to start pairing client");
-    if (unreachable) {
-        fail(tr("The phone's pairing screen could not be reached. Close it on the phone, open \"Pair device with pairing code\" "
-                "again, and type the new code while it is open."));
+    if (!m_pairFailure.isEmpty()) {
+        fail(m_pairFailure);
         return;
     }
     if (!m_pairOutput.contains("Successfully paired")) {
@@ -382,9 +460,13 @@ void WifiDeviceDialog::onAdbFinished(bool started)
 
     switch (m_step) {
     case Pairing:
-        if (output.contains("Unable to start pairing client") && !m_pairTargets.isEmpty()) {
-            m_pairTarget = m_pairTargets.takeFirst();
-            startPairing();
+        if (output.contains("Unable to start pairing client")) {
+            if (m_pairTargets.isEmpty()) {
+                probePairing();
+            } else {
+                m_pairTarget = m_pairTargets.takeFirst();
+                startPairing();
+            }
             return;
         }
         m_pairOutput = output;
@@ -439,8 +521,9 @@ void WifiDeviceDialog::connectFailed()
         m_adb.execute("", QStringList() << "kill-server");
         return;
     }
-    fail(tr("Could not connect. If this PC was never paired with this phone, use the pairing code above. "
-            "Otherwise turn \"Wireless debugging\" off and on again."));
+    m_connectPort = m_target.section(':', 1).toUShort();
+    setStep(ProbingConnect);
+    m_reach.start(stripPort(m_target), QList<quint16>() << m_connectPort);
 }
 
 void WifiDeviceDialog::checkState()
