@@ -10,6 +10,7 @@
 #include <QTimer>
 
 class QUdpSocket;
+class WinDnsSd;
 
 // K2K Mirror: finds phones on the local network that offer adb over Wi-Fi.
 // Android announces these with mDNS: "wireless debugging" (_adb-tls-connect),
@@ -39,6 +40,9 @@ public:
     // Parses one DNS message; public so it can be checked without a network.
     void handlePacket(const QByteArray &packet, const QHostAddress &sender);
 
+    // Which of the two ways to search are used; both by default.
+    void setMethods(bool sockets, bool native);
+
 signals:
     void changed();
 
@@ -54,11 +58,15 @@ private:
     void closeSockets();
     void query();
     void readFrom(QUdpSocket *socket);
+    void merge(const Service &found);
 
+    bool m_useSockets = true;
+    bool m_useNative = true;
     QTimer m_timer;
     QUdpSocket *m_shared = nullptr;   // port 5353, hears multicast announcements
     QList<QUdpSocket *> m_perNetwork; // one per network card, gets unicast answers
     QString m_networks;
+    WinDnsSd *m_native = nullptr; // Windows' own mDNS client, see windnssd.h
     QMap<QString, Record> m_records; // full service name -> record
 };
 

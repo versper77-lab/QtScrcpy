@@ -219,6 +219,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
         util/mousetap/winmousetap.cpp
         util/winutils.h
         util/winutils.cpp
+        util/windnssd.h
+        util/windnssd.cpp
     )
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -411,6 +413,12 @@ endif()
 #
 
 add_subdirectory(QtScrcpyCore)
+
+# util/windnssd.cpp; loaded on first use, because older Windows lacks these functions
+if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    target_link_libraries(${PROJECT_NAME} PRIVATE dnsapi ws2_32 delayimp)
+    target_link_options(${PROJECT_NAME} PRIVATE /DELAYLOAD:dnsapi.dll)
+endif()
 
 # Qt
 target_link_libraries(${PROJECT_NAME} PRIVATE

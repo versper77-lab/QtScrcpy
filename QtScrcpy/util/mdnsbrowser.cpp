@@ -5,11 +5,15 @@
 #include <QStringList>
 #include <QUdpSocket>
 
+#ifdef Q_OS_WIN32
+#include "windnssd.h"
+#endif
+
 namespace
 {
 const quint16 MDNS_PORT = 5353;
 const int QUERY_INTERVAL_MS = 2000;
-const qint64 EXPIRE_MS = 15000;
+const qint64 EXPIRE_MS = 20000;
 
 const quint16 TYPE_A = 1;
 const quint16 TYPE_PTR = 12;
@@ -141,6 +145,13 @@ void MdnsBrowser::start()
     }
     m_records.clear();
     openSockets();
+#ifdef Q_OS_WIN32
+    if (m_useNative && WinDnsSd::isSupported()) {
+        m_native = new WinDnsSd(this);
+        connect(m_native, &WinDnsSd::found, this, &MdnsBrowser::merge);
+        m_native->start(QStringList() << SERVICE_TYPES[0] << SERVICE_TYPES[1] << SERVICE_TYPES[2]);
+    }
+#endif
     m_timer.start();
     query();
 }
@@ -149,6 +160,37 @@ void MdnsBrowser::stop()
 {
     m_timer.stop();
     closeSockets();
+#ifdef Q_OS_WIN32
+    delete m_native;
+    m_native = nullptr;
+#endif
+}
+
+void MdnsBrowser::setMethods(bool sockets, bool native)
+{
+    m_useSockets = sockets;
+    m_useNative = native;
+}
+
+void MdnsBrowser::merge(const Service &found)
+{
+    const int kind = kindOf(found.instance);
+    if (kind < 0 || !found.port || found.ip.isEmpty()) {
+        return;
+    }
+    Record &record = m_records[found.instance];
+    Service service = found;
+    service.kind = static_cast<Kind>(kind);
+    service.instance = found.instance.left(found.instance.size() - static_cast<int>(qstrlen(SERVICE_TYPES[kind])) - 1);
+    if (service.name.isEmpty()) {
+        service.name = record.service.name;
+    }
+    const bool dirty = service.port != record.service.port || service.ip != record.service.ip || service.name != record.service.name;
+    record.service = service;
+    record.lastSeen = QDateTime::currentMSecsSinceEpoch();
+    if (dirty) {
+        emit changed();
+    }
 }
 
 QList<MdnsBrowser::Service> MdnsBrowser::services() const
@@ -166,6 +208,9 @@ void MdnsBrowser::openSockets()
 {
     const QList<QNetworkInterface> networks = usableNetworks();
     m_networks = describe(networks);
+    if (!m_useSockets) {
+        return;
+    }
 
     m_shared = new QUdpSocket(this);
     if (m_shared->bind(QHostAddress(QHostAddress::AnyIPv4), MDNS_PORT, QUdpSocket::ShareAddress | QUdpSocket::ReuseAddressHint)) {

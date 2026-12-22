@@ -100,6 +100,7 @@ private:
     QString getGameScript(const QString &fileName);
     void slotActivated(QSystemTrayIcon::ActivationReason reason);
     int findDeviceFromeSerialBox(bool wifi);
+    static bool isEmulator(const QString &serial);
     quint32 getBitRate();
     const QString &getServerPath();
     void initAdvancedConfigUi(QWidget *parent);

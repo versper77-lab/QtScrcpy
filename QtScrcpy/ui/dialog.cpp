@@ -1488,6 +1488,12 @@ void Dialog::on_usbConnectBtn_clicked()
     delayMs(200);
 
     int firstUsbDevice = findDeviceFromeSerialBox(false);
+    for (int i = 0; -1 == firstUsbDevice && i < ui->serialBox->count(); ++i) {
+        // no phone is plugged in: an emulator can still be mirrored
+        if (isEmulator(ui->serialBox->itemText(i))) {
+            firstUsbDevice = i;
+        }
+    }
     if (-1 == firstUsbDevice) {
         qWarning() << "No use device is found!";
         return;
@@ -1495,6 +1501,11 @@ void Dialog::on_usbConnectBtn_clicked()
     ui->serialBox->setCurrentIndex(firstUsbDevice);
 
     on_startServerBtn_clicked();
+}
+
+bool Dialog::isEmulator(const QString &serial)
+{
+    return serial.startsWith("emulator-") || serial.startsWith("127.0.0.1:") || serial.startsWith("localhost:");
 }
 
 int Dialog::findDeviceFromeSerialBox(bool wifi)
@@ -1511,6 +1522,10 @@ int Dialog::findDeviceFromeSerialBox(bool wifi)
 #else
         bool isWifi = regIP.match(ui->serialBox->itemText(i)).hasMatch();
 #endif
+        // Android emulators on this PC are neither a USB nor a Wi-Fi phone
+        if (isEmulator(ui->serialBox->itemText(i))) {
+            continue;
+        }
         // paired phones that the adb server reconnected by itself
         isWifi = isWifi || ui->serialBox->itemText(i).contains("._adb");
         bool found = wifi ? isWifi : !isWifi;

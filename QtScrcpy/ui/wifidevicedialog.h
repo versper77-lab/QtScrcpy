@@ -36,6 +36,7 @@ private:
     void refreshList();
     void onSelectionChanged();
     void connectPhone();
+    void startConnect();
     void pairPhone();
     void onAdbFinished(bool started);
     void checkState();
@@ -51,10 +52,12 @@ private:
     QTimer m_phoneTimer; // give up waiting for the phone after pairing
     Step m_step = Idle;
     int m_checks = 0;
+    bool m_retried = false;
     QString m_target;     // ip:port being connected
     QString m_pairTarget; // ip:port being paired
     QString m_autoPairAddress;
     QString m_failure;
+    QString m_adbMessage; // what adb said last, shown below a failure
 
     QListWidget *m_list = nullptr;
     QLabel *m_empty = nullptr;

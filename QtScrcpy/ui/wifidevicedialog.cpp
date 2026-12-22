@@ -75,14 +75,14 @@ WifiDeviceDialog::WifiDeviceDialog(QWidget *parent) : QDialog(parent)
 
     m_status = new QLabel(this);
     m_status->setWordWrap(true);
-    m_status->setMinimumHeight(m_status->fontMetrics().height() * 3);
+    m_status->setMinimumHeight(m_status->fontMetrics().height() * 4);
     m_status->setAlignment(Qt::AlignLeft | Qt::AlignTop);
     layout->addWidget(m_status);
 
     // Enter presses the button next to the field, not the first one
     m_connectBtn->setAutoDefault(false);
     m_pairBtn->setAutoDefault(false);
-    resize(460, 520);
+    resize(460, 560);
 
     m_checkTimer.setSingleShot(true);
     m_phoneTimer.setSingleShot(true);
@@ -250,16 +250,23 @@ void WifiDeviceDialog::connectPhone()
     if (Idle != m_step) {
         return;
     }
+    m_adbMessage.clear();
     const QString address = m_address->text().trimmed();
     if (!isAddress(address)) {
         fail(tr("Choose a phone in the list, or type its address as IP:port."));
         return;
     }
     m_target = address;
+    m_retried = false;
+    startConnect();
+}
+
+void WifiDeviceDialog::startConnect()
+{
     m_checks = 0;
     setStep(Connecting);
-    say(tr("Connecting to %1...").arg(address));
-    m_adb.execute("", QStringList() << "connect" << address);
+    say(tr("Connecting to %1...").arg(m_target));
+    m_adb.execute("", QStringList() << "connect" << m_target);
 }
 
 void WifiDeviceDialog::pairPhone()
@@ -267,6 +274,7 @@ void WifiDeviceDialog::pairPhone()
     if (Idle != m_step) {
         return;
     }
+    m_adbMessage.clear();
     const QString address = m_pairAddress->text().trimmed();
     if (!isAddress(address)) {
         fail(tr("Open \"Pair device with pairing code\" on the phone first. If the address stays empty, type the "
@@ -293,6 +301,9 @@ void WifiDeviceDialog::onAdbFinished(bool started)
         return;
     }
     const QString output = m_adb.getStdOut() + "\n" + m_adb.getErrorOut();
+    if (Pairing == m_step || Connecting == m_step) {
+        m_adbMessage = output.trimmed();
+    }
 
     switch (m_step) {
     case Pairing: {
@@ -328,7 +339,11 @@ void WifiDeviceDialog::onAdbFinished(bool started)
         checkState();
         return;
     case Dropping:
-        fail(m_failure);
+        if (m_failure.isEmpty()) {
+            startConnect();
+        } else {
+            fail(m_failure);
+        }
         return;
     default:
         return;
@@ -363,7 +378,9 @@ void WifiDeviceDialog::checkState()
         return;
     }
     // Drop the dead entry, or the next attempt only says "already connected"
-    m_failure = unauthorized ? tr("The phone did not allow this PC. Press Connect again and tap \"Allow\" on the phone.")
+    const bool retry = !unauthorized && !m_retried;
+    m_retried = true;
+    m_failure = retry ? QString() : unauthorized ? tr("The phone did not allow this PC. Press Connect again and tap \"Allow\" on the phone.")
                              : tr("The phone does not answer. Turn \"Wireless debugging\" off and on again, then retry.");
     setStep(Dropping);
     m_adb.execute("", QStringList() << "disconnect" << m_target);
@@ -372,7 +389,8 @@ void WifiDeviceDialog::checkState()
 void WifiDeviceDialog::fail(const QString &message)
 {
     setStep(Idle);
-    say(message);
+    say(m_adbMessage.isEmpty() ? message : message + "\n(adb: " + m_adbMessage + ")");
+    m_adbMessage.clear();
 }
 
 void WifiDeviceDialog::setStep(Step step)
