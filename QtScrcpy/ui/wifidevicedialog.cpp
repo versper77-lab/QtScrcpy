@@ -347,7 +347,8 @@ void WifiDeviceDialog::onAdbFinished(bool started)
     }
     const QString output = m_adb.getStdOut() + "\n" + m_adb.getErrorOut();
     if (Pairing == m_step || Connecting == m_step) {
-        m_adbMessage = output.trimmed();
+        static const QRegularExpression daemonNotes(QStringLiteral("\\* daemon [^*]*(successfully|tcp:\\d+)"));
+        m_adbMessage = QString(output).remove(daemonNotes).trimmed();
     }
 
     switch (m_step) {
