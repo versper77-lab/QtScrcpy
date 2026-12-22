@@ -1,0 +1,39 @@
+name: pair-test
+on:
+  push:
+    branches: [claude/project-thread-6bfb5y]
+jobs:
+  t:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {submodules: true}
+      - shell: pwsh
+        run: |
+          pip install -q pyOpenSSL cryptography
+          $ip = (Get-NetIPConfiguration | ? IPv4DefaultGateway | select -First 1).IPv4Address.IPAddress
+          New-Item -ItemType Directory -Force $HOME\.android | Out-Null
+          $adb = [ordered]@{ own = (Resolve-Path QtScrcpy\QtScrcpyCore\src\third_party\adb\win\adb.exe).Path }
+          foreach ($v in '30.0.5','31.0.3','34.0.5','35.0.2','latest') {
+            $u = if ($v -eq 'latest') { 'platform-tools-latest-windows.zip' } else { "platform-tools_r$v-windows.zip" }
+            try { Invoke-WebRequest "https://dl.google.com/android/repository/$u" -OutFile "$v.zip"; Expand-Archive "$v.zip" "pt-$v"; $adb[$v] = (Resolve-Path "pt-$v\platform-tools\adb.exe").Path } catch { "CHECK no $v $_" }
+          }
+          & $adb['latest'] version | select -First 2 | % { "CHECK $_" }
+          $p = Start-Process python -ArgumentList "citest/pairserver.py",$ip,41997,123456 -RedirectStandardOutput p.log -RedirectStandardError e.log -PassThru
+          sleep 4
+          foreach ($s in $adb.Keys) {
+            & $adb[$s] kill-server 2>&1 | Out-Null
+            & $adb[$s] start-server 2>&1 | Out-Null
+            foreach ($t in @("${ip}:41997 111111","${ip}:41997 123456","${ip}:41998 123456")) {
+              $a = $t.Split(' ')
+              $o = (& $adb['own'] pair $a[0] $a[1] 2>&1 | Out-String).Trim() -replace '\s+',' '
+              "CHECK main server=$s target=$($a[0].Split(':')[1]) code=$($a[1]) rc=$LASTEXITCODE : $o"
+            }
+            $o = (& $adb['own'] -P 5038 pair "${ip}:41997" 123456 2>&1 | Out-String).Trim() -replace '\s+',' '
+            "CHECK main server=$s PRIVATE own server rc=$LASTEXITCODE : $o"
+            & $adb['own'] -P 5038 kill-server 2>&1 | Out-Null
+            & $adb[$s] kill-server 2>&1 | Out-Null
+          }
+          Stop-Process $p; gc p.log | % { "CHECK $_" }; gc e.log
+          exit 0
