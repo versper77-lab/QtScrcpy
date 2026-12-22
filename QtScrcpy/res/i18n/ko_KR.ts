@@ -887,8 +887,10 @@
         <translation>폰의 설정 &gt; 개발자 옵션에서 「무선 디버깅」을 켜면 아래에 나타납니다. (안드로이드 11 이상)</translation>
     </message>
     <message>
-        <source>Searching... If nothing appears, check that the phone and this PC use the same router, and turn off guest Wi-Fi or VPN.</source>
-        <translation>찾는 중입니다. 계속 안 나오면 폰과 PC가 같은 공유기에 연결됐는지 확인하고, 게스트 와이파이나 VPN은 꺼 주세요.</translation>
+        <source>Searching... Only phones with &quot;Wireless debugging&quot; turned on appear. If yours is on but missing, type the &quot;IP address &amp; Port&quot; from that screen below.
+This PC: %1 (the phone's IP should start with the same numbers; turn off guest Wi-Fi or VPN)</source>
+        <translation>찾는 중입니다. 「무선 디버깅」을 켠 폰만 나옵니다. 켰는데도 안 나오면 폰의 그 화면에 있는 「IP 주소 및 포트」를 아래 칸에 직접 넣어 주세요.
+이 PC: %1 (폰의 IP도 앞 숫자가 같아야 합니다. 게스트 와이파이나 VPN은 꺼 주세요)</translation>
     </message>
     <message>
         <source>IP address:port, e.g. 192.168.0.10:37123</source>

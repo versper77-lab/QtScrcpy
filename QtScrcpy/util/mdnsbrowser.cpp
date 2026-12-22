@@ -204,6 +204,19 @@ QList<MdnsBrowser::Service> MdnsBrowser::services() const
     return result;
 }
 
+QStringList MdnsBrowser::localAddresses()
+{
+    QStringList result;
+    for (const QNetworkInterface &network : usableNetworks()) {
+        for (const QNetworkAddressEntry &entry : network.addressEntries()) {
+            if (QAbstractSocket::IPv4Protocol == entry.ip().protocol()) {
+                result << entry.ip().toString();
+            }
+        }
+    }
+    return result;
+}
+
 void MdnsBrowser::openSockets()
 {
     const QList<QNetworkInterface> networks = usableNetworks();

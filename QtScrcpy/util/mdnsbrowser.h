@@ -7,6 +7,7 @@
 #include <QMap>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 
 class QUdpSocket;
@@ -36,6 +37,8 @@ public:
     void start();
     void stop();
     QList<Service> services() const;
+    // IPv4 addresses of this PC on the networks being searched
+    static QStringList localAddresses();
 
     // Parses one DNS message; public so it can be checked without a network.
     void handlePacket(const QByteArray &packet, const QHostAddress &sender);

@@ -41,8 +41,7 @@ WifiDeviceDialog::WifiDeviceDialog(QWidget *parent) : QDialog(parent)
     m_list->setMinimumHeight(110);
     layout->addWidget(m_list, 1);
 
-    m_empty = new QLabel(tr("Searching... If nothing appears, check that the phone and this PC use the same router, "
-                            "and turn off guest Wi-Fi or VPN."), this);
+    m_empty = new QLabel(this);
     m_empty->setWordWrap(true);
     layout->addWidget(m_empty);
 
@@ -82,7 +81,11 @@ WifiDeviceDialog::WifiDeviceDialog(QWidget *parent) : QDialog(parent)
     // Enter presses the button next to the field, not the first one
     m_connectBtn->setAutoDefault(false);
     m_pairBtn->setAutoDefault(false);
-    resize(460, 560);
+    // sized by the font, which grows with the Windows display scale
+    const int charWidth = fontMetrics().averageCharWidth();
+    m_code->setMinimumWidth(charWidth * 14);
+    m_address->setMinimumWidth(charWidth * 34);
+    resize(charWidth * 72, fontMetrics().height() * 36);
 
     m_checkTimer.setSingleShot(true);
     m_phoneTimer.setSingleShot(true);
@@ -203,6 +206,7 @@ void WifiDeviceDialog::refreshList()
         m_list->setCurrentRow(0);
     }
     m_list->blockSignals(false);
+    m_empty->setText(tr("Searching... Only phones with \"Wireless debugging\" turned on appear. If yours is on but missing, type the \"IP address & Port\" from that screen below.\nThis PC: %1 (the phone's IP should start with the same numbers; turn off guest Wi-Fi or VPN)").arg(MdnsBrowser::localAddresses().join(", ")));
     m_empty->setVisible(0 == m_list->count());
 
     if (m_list->currentItem()) {
