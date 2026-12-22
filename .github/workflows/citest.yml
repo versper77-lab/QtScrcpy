@@ -9,31 +9,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {submodules: true}
+      - uses: jurplel/install-qt-action@v4.1.1
+        with: {version: 5.15.2, target: desktop, arch: win64_msvc2019_64}
       - shell: pwsh
         run: |
           pip install -q pyOpenSSL cryptography
+          cmake -S citest -B b -A x64; cmake --build b --config Release; if ($LASTEXITCODE) { exit 1 }
           $ip = (Get-NetIPConfiguration | ? IPv4DefaultGateway | select -First 1).IPv4Address.IPAddress
-          New-Item -ItemType Directory -Force $HOME\.android | Out-Null
-          $adb = [ordered]@{ own = (Resolve-Path QtScrcpy\QtScrcpyCore\src\third_party\adb\win\adb.exe).Path }
-          foreach ($v in '30.0.5','31.0.3','34.0.5','35.0.2','latest') {
-            $u = if ($v -eq 'latest') { 'platform-tools-latest-windows.zip' } else { "platform-tools_r$v-windows.zip" }
-            try { Invoke-WebRequest "https://dl.google.com/android/repository/$u" -OutFile "$v.zip"; Expand-Archive "$v.zip" "pt-$v"; $adb[$v] = (Resolve-Path "pt-$v\platform-tools\adb.exe").Path } catch { "CHECK no $v $_" }
+          Invoke-WebRequest "https://dl.google.com/android/repository/platform-tools-latest-windows.zip" -OutFile l.zip; Expand-Archive l.zip pt
+          $own = (Resolve-Path QtScrcpy\QtScrcpyCore\src\third_party\adb\win\adb.exe).Path; $new = (Resolve-Path pt\platform-tools\adb.exe).Path
+          $env:QTSCRCPY_ADB_PATH = $own; $env:QT_QPA_PLATFORM = 'offscreen'
+          Start-Process python -ArgumentList "citest/pairserver.py",$ip,41997,123456 -RedirectStandardOutput p.log -RedirectStandardError e.log
+          Start-Process python -ArgumentList "citest/device.py",$ip,37123 -RedirectStandardOutput d.log -RedirectStandardError d2.log
+          foreach ($s in @(@('own',$own,''),@('emulator-37',$new,''),@('emulator-37 stale-port',$new,'stale'))) {
+            "CHECK === main server: $($s[0])"
+            & $s[1] start-server 2>&1 | Out-Null
+            $al = @('citest/mdns.py',$ip); if ($s[2]) { $al += $s[2] }
+            $m = Start-Process python -ArgumentList $al -PassThru -RedirectStandardError m.log
+            sleep 2
+            & b\Release\t.exe '111111,123456' 2>$null; "CHECK  rc=$LASTEXITCODE"
+            & $s[1] devices | % { "CHECK  dev: $_" }
+            Stop-Process $m; & $s[1] disconnect | Out-Null; & $s[1] kill-server; sleep 1
+            "CHECK  leftover 5039: $((Get-NetTCPConnection -LocalPort 5039 -State Listen -ErrorAction SilentlyContinue | measure).Count)"
           }
-          & $adb['latest'] version | select -First 2 | % { "CHECK $_" }
-          $p = Start-Process python -ArgumentList "citest/pairserver.py",$ip,41997,123456 -RedirectStandardOutput p.log -RedirectStandardError e.log -PassThru
-          sleep 4
-          foreach ($s in $adb.Keys) {
-            & $adb[$s] kill-server 2>&1 | Out-Null
-            & $adb[$s] start-server 2>&1 | Out-Null
-            foreach ($t in @("${ip}:41997 111111","${ip}:41997 123456","${ip}:41998 123456")) {
-              $a = $t.Split(' ')
-              $o = (& $adb['own'] pair $a[0] $a[1] 2>&1 | Out-String).Trim() -replace '\s+',' '
-              "CHECK main server=$s target=$($a[0].Split(':')[1]) code=$($a[1]) rc=$LASTEXITCODE : $o"
-            }
-            $o = (& $adb['own'] -P 5038 pair "${ip}:41997" 123456 2>&1 | Out-String).Trim() -replace '\s+',' '
-            "CHECK main server=$s PRIVATE own server rc=$LASTEXITCODE : $o"
-            & $adb['own'] -P 5038 kill-server 2>&1 | Out-Null
-            & $adb[$s] kill-server 2>&1 | Out-Null
-          }
-          Stop-Process $p; gc p.log | % { "CHECK $_" }; gc e.log
+          gc p.log,d.log,e.log,m.log | % { "CHECK $_" }
           exit 0
