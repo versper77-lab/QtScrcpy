@@ -1,0 +1,36 @@
+name: pair-test
+on:
+  push:
+    branches: [claude/project-thread-6bfb5y]
+jobs:
+  t:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {submodules: true}
+      - uses: jurplel/install-qt-action@v4.1.1
+        with: {version: 5.15.2, target: desktop, arch: win64_msvc2019_64}
+      - shell: pwsh
+        run: |
+          pip install -q pyOpenSSL cryptography
+          cmake -S citest -B b -A x64; cmake --build b --config Release; if ($LASTEXITCODE) { exit 1 }
+          $ip = (Get-NetIPConfiguration | ? IPv4DefaultGateway | select -First 1).IPv4Address.IPAddress
+          Invoke-WebRequest "https://dl.google.com/android/repository/platform-tools-latest-windows.zip" -OutFile l.zip; Expand-Archive l.zip pt
+          $own = (Resolve-Path QtScrcpy\QtScrcpyCore\src\third_party\adb\win\adb.exe).Path; $new = (Resolve-Path pt\platform-tools\adb.exe).Path
+          $env:QTSCRCPY_ADB_PATH = $own; $env:QT_QPA_PLATFORM = 'offscreen'
+          Start-Process python -ArgumentList "citest/pairserver.py",$ip,41997,123456 -RedirectStandardOutput p.log -RedirectStandardError e.log
+          Start-Process python -ArgumentList "citest/device.py",$ip,37123 -RedirectStandardOutput d.log -RedirectStandardError d2.log
+          foreach ($s in @(@('own',$own,''),@('emulator-37',$new,''),@('emulator-37 stale-port',$new,'stale'))) {
+            "CHECK === main server: $($s[0])"
+            & $s[1] start-server 2>&1 | Out-Null
+            $al = @('citest/mdns.py',$ip); if ($s[2]) { $al += $s[2] }
+            $m = Start-Process python -ArgumentList $al -PassThru -RedirectStandardError m.log
+            sleep 2
+            & b\Release\t.exe '111111,123456' 2>$null; "CHECK  rc=$LASTEXITCODE"
+            & $s[1] devices | % { "CHECK  dev: $_" }
+            Stop-Process $m; & $s[1] disconnect | Out-Null; & $s[1] kill-server; sleep 1
+            "CHECK  leftover 5039: $((Get-NetTCPConnection -LocalPort 5039 -State Listen -ErrorAction SilentlyContinue | measure).Count)"
+          }
+          gc p.log,d.log,e.log,m.log | % { "CHECK $_" }
+          exit 0
