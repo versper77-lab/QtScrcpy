@@ -1,0 +1,23 @@
+name: mdns-test
+on:
+  push:
+    branches: [claude/project-thread-6bfb5y]
+jobs:
+  t:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4.1.1
+        with: {version: 5.15.2, target: desktop, arch: win64_msvc2019_64}
+      - shell: pwsh
+        run: |
+          cmake -S citest -B b -A x64; cmake --build b --config Release
+          if ($LASTEXITCODE) { exit 1 }
+          $ip = (Get-NetIPConfiguration | ? IPv4DefaultGateway | select -First 1).IPv4Address.IPAddress
+          "CHECK ip $ip"
+          $p = Start-Process python -ArgumentList "citest/phone.py",$ip -RedirectStandardOutput p.log -RedirectStandardError e.log -PassThru
+          sleep 2
+          foreach ($m in 'native','sockets','both') { & b\Release\t.exe $m; "CHECK $m rc=$LASTEXITCODE" }
+          Stop-Process $p; gc p.log -TotalCount 15; gc e.log
+          exit 0
