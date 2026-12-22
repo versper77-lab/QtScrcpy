@@ -17,6 +17,10 @@ const int CHECK_INTERVAL_MS = 1000;
 const int MAX_OFFLINE_CHECKS = 6;
 const int MAX_UNAUTHORIZED_CHECKS = 60;
 const int WAIT_FOR_PHONE_MS = 15000;
+// Pairing runs in a short-lived adb server of our own. The usual one may have been
+// started by an emulator with another adb version, whose answers our adb cannot read.
+// Both use the same key file, so the phone knows the usual server afterwards too.
+const char *const PAIR_SERVER_PORT = "5039";
 
 bool isAddress(const QString &text)
 {
@@ -149,7 +153,8 @@ QString WifiDeviceDialog::findService(MdnsBrowser::Kind kind, const QString &ip)
 {
     for (const MdnsBrowser::Service &service : m_browser.services()) {
         if (kind == service.kind && ip == service.ip) {
-            return service.ip + ":" + QString::number(service.port);
+            const QList<quint16> ports = m_browser.recentPorts(kind, ip);
+            return ip + ":" + QString::number(ports.isEmpty() ? service.port : ports.first());
         }
     }
     return QString();
@@ -260,14 +265,36 @@ void WifiDeviceDialog::connectPhone()
         fail(tr("Choose a phone in the list, or type its address as IP:port."));
         return;
     }
-    m_target = address;
+    m_targets = candidates(MdnsBrowser::Connect, address);
+    m_target = m_targets.takeFirst();
     m_retried = false;
+    m_targetInstance.clear();
+    for (const MdnsBrowser::Service &service : m_browser.services()) {
+        if (MdnsBrowser::Connect == service.kind && service.ip == stripPort(address)) {
+            m_targetInstance = service.instance;
+        }
+    }
     startConnect();
+}
+
+// The address itself, then other ports the same phone announced recently.
+QStringList WifiDeviceDialog::candidates(MdnsBrowser::Kind kind, const QString &address) const
+{
+    QStringList result(address);
+    const QString ip = stripPort(address);
+    for (quint16 port : m_browser.recentPorts(kind, ip)) {
+        const QString other = ip + ":" + QString::number(port);
+        if (!result.contains(other)) {
+            result << other;
+        }
+    }
+    return result;
 }
 
 void WifiDeviceDialog::startConnect()
 {
     m_checks = 0;
+    m_connectFailed = false;
     setStep(Connecting);
     say(tr("Connecting to %1...").arg(m_target));
     m_adb.execute("", QStringList() << "connect" << m_target);
@@ -289,10 +316,24 @@ void WifiDeviceDialog::pairPhone()
         fail(tr("Type the 6 digits shown on the phone."));
         return;
     }
-    m_pairTarget = address;
+    m_pairTargets = candidates(MdnsBrowser::Pairing, address);
+    m_pairTarget = m_pairTargets.takeFirst();
+    m_pairCode = m_code->text();
+    startPairing();
+}
+
+void WifiDeviceDialog::startPairing()
+{
     setStep(Pairing);
-    say(tr("Pairing with %1...").arg(address));
-    m_adb.execute("", QStringList() << "pair" << address << m_code->text());
+    say(tr("Pairing with %1...").arg(m_pairTarget));
+    m_adb.execute("", QStringList() << "-P" << PAIR_SERVER_PORT << "pair" << m_pairTarget << m_pairCode);
+}
+
+void WifiDeviceDialog::endPairing()
+{
+    m_pairCode.clear();
+    m_code->clear();
+    m_cleanup.execute("", QStringList() << "-P" << PAIR_SERVER_PORT << "kill-server");
 }
 
 void WifiDeviceDialog::onAdbFinished(bool started)
@@ -311,11 +352,23 @@ void WifiDeviceDialog::onAdbFinished(bool started)
 
     switch (m_step) {
     case Pairing: {
-        m_code->clear();
+        const bool unreachable = output.contains("Unable to start pairing client");
+        if (unreachable && !m_pairTargets.isEmpty()) {
+            m_pairTarget = m_pairTargets.takeFirst();
+            startPairing();
+            return;
+        }
+        endPairing();
+        if (unreachable) {
+            fail(tr("The phone's pairing screen could not be reached. Close it on the phone, open \"Pair device with pairing code\" "
+                    "again, and type the new code while it is open."));
+            return;
+        }
         if (!output.contains("Successfully paired")) {
             fail(tr("Pairing failed. The code changes every time, so open the pairing screen on the phone again and type the new code."));
             return;
         }
+        m_justPaired = true;
         say(tr("Paired. Connecting..."));
         m_pairAddress->clear();
         const QString address = findService(MdnsBrowser::Connect, stripPort(m_pairTarget));
@@ -336,8 +389,13 @@ void WifiDeviceDialog::onAdbFinished(bool started)
             m_checkTimer.start(0);
             return;
         }
-        fail(tr("Could not connect. If this PC was never paired with this phone, use the pairing code above. "
-                "Otherwise turn \"Wireless debugging\" off and on again."));
+        // A newer adb server may have connected to the paired phone by itself
+        m_connectFailed = true;
+        setStep(Checking);
+        m_checkTimer.start(0);
+        return;
+    case Restarting:
+        startConnect();
         return;
     case Checking:
         checkState();
@@ -354,18 +412,47 @@ void WifiDeviceDialog::onAdbFinished(bool started)
     }
 }
 
+void WifiDeviceDialog::connectFailed()
+{
+    if (!m_targets.isEmpty()) {
+        m_target = m_targets.takeFirst();
+        startConnect();
+        return;
+    }
+    if (m_justPaired) {
+        // The phone knows our key, so the running adb server is too old or uses
+        // another key. Replace it once; emulators reconnect by themselves.
+        m_justPaired = false;
+        setStep(Restarting);
+        m_adb.execute("", QStringList() << "kill-server");
+        return;
+    }
+    fail(tr("Could not connect. If this PC was never paired with this phone, use the pairing code above. "
+            "Otherwise turn \"Wireless debugging\" off and on again."));
+}
+
 void WifiDeviceDialog::checkState()
 {
     QString state;
+    QString serial = m_target;
     for (const QString &line : m_adb.getStdOut().split('\n')) {
         const QStringList parts = line.trimmed().split('\t');
         if (2 == parts.size() && parts[0].endsWith(m_target)) {
             state = parts[1];
+            serial = m_target;
+        } else if (2 == parts.size() && "device" == parts[1] && state.isEmpty() && !m_targetInstance.isEmpty()
+                   && parts[0].contains(m_targetInstance + "._adb")) {
+            state = parts[1];
+            serial = parts[0].mid(parts[0].indexOf(m_targetInstance));
         }
     }
 
+    if (m_connectFailed && "device" != state) {
+        connectFailed();
+        return;
+    }
     if ("device" == state) {
-        const QString serial = m_target;
+        m_justPaired = false;
         setStep(Idle);
         accept();
         emit deviceReady(serial);

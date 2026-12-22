@@ -37,6 +37,9 @@ public:
     void start();
     void stop();
     QList<Service> services() const;
+    // Ports recently announced for this phone, most likely first. A new pairing
+    // screen means a new port, and an old answer can linger for a while.
+    QList<quint16> recentPorts(Kind kind, const QString &ip) const;
     // IPv4 addresses of this PC on the networks being searched
     static QStringList localAddresses();
 
@@ -55,6 +58,14 @@ private:
         Service service;
         QString host;
         qint64 lastSeen = 0;
+        qint64 lastDirect = 0; // last answer from the phone itself, not from Windows' cache
+    };
+    struct Port
+    {
+        Kind kind;
+        QString ip;
+        quint16 port;
+        qint64 lastSeen;
     };
 
     void openSockets();
@@ -62,6 +73,7 @@ private:
     void query();
     void readFrom(QUdpSocket *socket);
     void merge(const Service &found);
+    void notePort(const Service &service, bool preferred);
 
     bool m_useSockets = true;
     bool m_useNative = true;
@@ -71,6 +83,7 @@ private:
     QString m_networks;
     WinDnsSd *m_native = nullptr; // Windows' own mDNS client, see windnssd.h
     QMap<QString, Record> m_records; // full service name -> record
+    QList<Port> m_ports;
 };
 
 #endif // MDNSBROWSER_H

@@ -14,6 +14,7 @@ namespace
 const quint16 MDNS_PORT = 5353;
 const int QUERY_INTERVAL_MS = 2000;
 const qint64 EXPIRE_MS = 20000;
+const qint64 PORT_MEMORY_MS = 60000;
 
 const quint16 TYPE_A = 1;
 const quint16 TYPE_PTR = 12;
@@ -144,6 +145,7 @@ void MdnsBrowser::start()
         return;
     }
     m_records.clear();
+    m_ports.clear();
     openSockets();
 #ifdef Q_OS_WIN32
     if (m_useNative && WinDnsSd::isSupported()) {
@@ -179,15 +181,22 @@ void MdnsBrowser::merge(const Service &found)
         return;
     }
     Record &record = m_records[found.instance];
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
     Service service = found;
     service.kind = static_cast<Kind>(kind);
     service.instance = found.instance.left(found.instance.size() - static_cast<int>(qstrlen(SERVICE_TYPES[kind])) - 1);
     if (service.name.isEmpty()) {
         service.name = record.service.name;
     }
+    if (record.service.port && now - record.lastDirect < EXPIRE_MS) {
+        // Windows may repeat an old answer from its cache; trust the phone
+        notePort(service, false);
+        return;
+    }
+    notePort(service, true);
     const bool dirty = service.port != record.service.port || service.ip != record.service.ip || service.name != record.service.name;
     record.service = service;
-    record.lastSeen = QDateTime::currentMSecsSinceEpoch();
+    record.lastSeen = now;
     if (dirty) {
         emit changed();
     }
@@ -199,6 +208,43 @@ QList<MdnsBrowser::Service> MdnsBrowser::services() const
     for (const Record &record : m_records) {
         if (record.service.port && !record.service.ip.isEmpty()) {
             result << record.service;
+        }
+    }
+    return result;
+}
+
+void MdnsBrowser::notePort(const Service &service, bool preferred)
+{
+    if (!service.port || service.ip.isEmpty()) {
+        return;
+    }
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    int known = -1;
+    for (int i = m_ports.size() - 1; i >= 0; --i) {
+        const Port &port = m_ports[i];
+        if (port.kind == service.kind && port.ip == service.ip && port.port == service.port) {
+            known = i;
+        } else if (now - port.lastSeen > PORT_MEMORY_MS) {
+            m_ports.removeAt(i);
+            known = known > i ? known - 1 : known;
+        }
+    }
+    if (known >= 0) {
+        m_ports[known].lastSeen = now;
+        if (preferred) {
+            m_ports.move(known, 0);
+        }
+        return;
+    }
+    m_ports.insert(preferred ? 0 : m_ports.size(), Port { service.kind, service.ip, service.port, now });
+}
+
+QList<quint16> MdnsBrowser::recentPorts(Kind kind, const QString &ip) const
+{
+    QList<quint16> result;
+    for (const Port &port : m_ports) {
+        if (port.kind == kind && port.ip == ip) {
+            result << port.port;
         }
     }
     return result;
@@ -440,6 +486,8 @@ void MdnsBrowser::handlePacket(const QByteArray &packet, const QHostAddress &sen
             record.service.ip = ip;
             dirty = true;
         }
+        record.lastDirect = now;
+        notePort(record.service, true);
     }
     if (dirty) {
         emit changed();
