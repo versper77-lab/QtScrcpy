@@ -993,12 +993,12 @@ This PC: %1 (the phone's IP should start with the same numbers; turn off guest W
         <translation>폰은 응답하지만 이 페어링 화면은 이미 닫혔습니다. 폰에서 「페어링 코드로 기기 페어링」을 다시 열고, 폰에 나온 포트가 위의 「페어링 주소」와 같은지 본 뒤 코드를 넣어 주세요.</translation>
     </message>
     <message>
-        <source>The phone answers, but wireless debugging is closed at this address. Turn &quot;Wireless debugging&quot; off and on again.</source>
-        <translation>폰은 응답하지만 이 주소의 무선 디버깅은 닫혀 있습니다. 「무선 디버깅」을 껐다 켜 주세요.</translation>
+        <source>The connection was refused. If the port on the phone is the same as above, the router or a VPN or security app on the phone is blocking it. Otherwise turn &quot;Wireless debugging&quot; off and on again.</source>
+        <translation>연결이 거절됐습니다. 폰에 나온 포트가 위 주소와 같은데도 이러면 공유기나 폰의 VPN·보안 앱이 막는 것입니다. 다르면 「무선 디버깅」을 껐다 켜 주세요.</translation>
     </message>
     <message>
-        <source>The phone was found, but connections to it are blocked. Check this PC's security program or VPN and the router's device isolation.</source>
-        <translation>폰은 찾았지만 폰으로 가는 연결이 막혀 있습니다. PC의 보안 프로그램이나 VPN, 공유기의 기기 간 차단 설정을 확인해 주세요.</translation>
+        <source>The phone was found, but this network blocks connections to it. Turn on &quot;Mobile hotspot&quot; in Windows settings, connect the phone to it, and try again. Or turn off the router's device isolation and any VPN or security app.</source>
+        <translation>폰은 찾았지만 이 네트워크가 폰으로 가는 연결을 막고 있습니다. Windows 설정에서 「모바일 핫스팟」을 켜고 폰을 거기에 연결한 뒤 다시 해 보세요. 또는 공유기의 기기 간 차단, PC와 폰의 VPN·보안 앱을 꺼 주세요.</translation>
     </message>
     <message>
         <source>(checked ports: %1)</source>

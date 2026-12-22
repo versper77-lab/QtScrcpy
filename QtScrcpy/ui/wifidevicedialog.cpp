@@ -375,9 +375,11 @@ QString WifiDeviceDialog::explainUnreachable(quint16 connectPort) const
                   "that the port on the phone is the same as the pairing address above before typing the code.");
     }
     if (m_reach.summary().contains(ReachTest::tr("closed"))) {
-        return tr("The phone answers, but wireless debugging is closed at this address. Turn \"Wireless debugging\" off and on again.");
+        return tr("The connection was refused. If the port on the phone is the same as above, the router or a VPN or security app "
+                  "on the phone is blocking it. Otherwise turn \"Wireless debugging\" off and on again.");
     }
-    return tr("The phone was found, but connections to it are blocked. Check this PC's security program or VPN and the router's device isolation.");
+    return tr("The phone was found, but this network blocks connections to it. Turn on \"Mobile hotspot\" in Windows settings, "
+              "connect the phone to it, and try again. Or turn off the router's device isolation and any VPN or security app.");
 }
 
 void WifiDeviceDialog::onProbed()
